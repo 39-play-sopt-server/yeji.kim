@@ -5,23 +5,26 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import org.sopt.domain.auth.dto.response.AuthTokensResponse;
 import org.sopt.domain.auth.service.AuthService;
+import org.sopt.global.security.cookie.RefreshTokenCookieProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Duration;
-import java.time.Instant;
-
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final RefreshTokenCookieProvider refreshTokenCookieProvider;
 
-    public AuthController(AuthService authService) {
+    public AuthController(
+            AuthService authService,
+            RefreshTokenCookieProvider refreshTokenCookieProvider
+    ) {
         this.authService = authService;
+        this.refreshTokenCookieProvider = refreshTokenCookieProvider;
     }
 
     public record SignupRequest(
@@ -39,7 +42,7 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<Long> signup(
-           @Valid @RequestBody SignupRequest request
+            @Valid @RequestBody SignupRequest request
     ) {
         return ResponseEntity.ok(
                 authService.signup(
@@ -94,14 +97,7 @@ public class AuthController {
 
         authService.logout(accessToken, refreshToken);
 
-        ResponseCookie expiredCookie = ResponseCookie
-                .from("refreshToken", "")
-                .httpOnly(true)
-                .secure(true)
-                .sameSite("Strict")
-                .path("/auth")
-                .maxAge(Duration.ZERO)
-                .build();
+        ResponseCookie expiredCookie = refreshTokenCookieProvider.expire();
 
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, expiredCookie.toString())
@@ -110,14 +106,7 @@ public class AuthController {
     }
 
     private ResponseEntity<Void> tokenResponse(AuthTokensResponse tokens) {
-        ResponseCookie responseCookie = ResponseCookie
-                .from("refreshToken", tokens.refreshToken().value())
-                .httpOnly(true)
-                .secure(true)
-                .sameSite("Strict")
-                .path("/auth")
-                .maxAge(Duration.between(Instant.now(), tokens.refreshToken().expiresAt()))
-                .build();
+        ResponseCookie responseCookie = refreshTokenCookieProvider.create(tokens.refreshToken());
 
         return ResponseEntity.ok()
                 .header(

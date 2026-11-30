@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.sopt.domain.auth.dto.response.AuthTokensResponse;
 import org.sopt.domain.auth.service.AuthService;
 import org.sopt.global.exception.BusinessException;
+import org.sopt.global.security.cookie.RefreshTokenCookieProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
@@ -16,14 +17,13 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.time.Instant;
-
 
 @Component
 @RequiredArgsConstructor
 public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
+
     private final AuthService authService;
+    private final RefreshTokenCookieProvider refreshTokenCookieProvider;
 
     @Override
     public void onAuthenticationSuccess(
@@ -41,19 +41,7 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
                     oauthToken.getPrincipal().getAttributes()
             );
 
-            ResponseCookie cookie = ResponseCookie
-                    .from("refreshToken", tokens.refreshToken().value())
-                    .httpOnly(true)
-                    .secure(true)
-                    .sameSite("Strict")
-                    .path("/auth")
-                    .maxAge(Duration.between(Instant.now(), tokens.refreshToken().expiresAt()))
-                    .build();
-
-            response.setHeader(
-                    HttpHeaders.AUTHORIZATION,
-                    "Bearer " + tokens.accessToken().value()
-            );
+            ResponseCookie cookie = refreshTokenCookieProvider.create(tokens.refreshToken());
             response.addHeader(
                     HttpHeaders.SET_COOKIE,
                     cookie.toString()
