@@ -5,8 +5,6 @@ services:
     env_file:
       - /etc/assignment/assignment.env
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://assignment.cfeawekuyw0i.ap-northeast-2.rds.amazonaws.com:3306/assignment
-      SPRING_DATASOURCE_USERNAME: yeji
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       REDIS_HOST: redis
     expose:
