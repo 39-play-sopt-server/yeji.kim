@@ -2,6 +2,7 @@ package org.sopt.domain.auth.service;
 
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.sopt.domain.auth.code.AuthErrorCode;
 import org.sopt.domain.auth.domain.entity.AccessTokenBlacklist;
 import org.sopt.domain.auth.domain.entity.RefreshToken;
@@ -9,6 +10,7 @@ import org.sopt.domain.auth.dto.response.AuthTokensResponse;
 import org.sopt.domain.auth.dto.response.SocialMemberResponse;
 import org.sopt.domain.auth.exception.AuthValidationException;
 import org.sopt.domain.auth.exception.InvalidRefreshTokenException;
+import org.sopt.domain.auth.exception.TokenReissueException;
 import org.sopt.domain.auth.repository.AccessTokenBlacklistRepository;
 import org.sopt.domain.auth.repository.RefreshTokenRepository;
 import org.sopt.domain.member.domain.entity.Member;
@@ -19,6 +21,7 @@ import org.sopt.global.security.jwt.JwtToken;
 import org.sopt.global.security.jwt.JwtTokenPayload;
 import org.sopt.global.security.jwt.JwtTokenType;
 import org.sopt.global.security.oauth.SocialMemberMapper;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -30,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -71,44 +75,12 @@ public class AuthService {
 
     @Transactional
     public AuthTokensResponse refresh(String token) {
-        JwtTokenPayload payload;
-
         try {
-            payload = jwtProvider.getPayload(token, JwtTokenType.REFRESH);
-        } catch (JwtException | IllegalArgumentException e) {
-            throw new InvalidRefreshTokenException(AuthErrorCode.INVALID_REFRESH_TOKEN);
+            return reissueTokens(token);
+        } catch (DataAccessException e) {
+            log.error(AuthErrorCode.TOKEN_REISSUE_FAILED.getMessage(), e);
+            throw new TokenReissueException();
         }
-
-        RefreshToken storedToken = refreshTokenRepository
-                .findByMemberIdAndTokenId(
-                        payload.memberId(),
-                        payload.tokenId()
-                )
-                .orElseThrow(() -> new InvalidRefreshTokenException(
-                        AuthErrorCode.INVALID_REFRESH_TOKEN
-                ));
-
-        if (!storedToken.memberId().equals(payload.memberId()) || !storedToken.expiresAt().isAfter(Instant.now())) {
-            throw new InvalidRefreshTokenException(AuthErrorCode.INVALID_REFRESH_TOKEN);
-        }
-
-        Member member = memberRepository.findById(payload.memberId())
-                .orElseThrow(() -> new InvalidRefreshTokenException(
-                        AuthErrorCode.INVALID_REFRESH_TOKEN
-                ));
-
-        if (member.isDeleted()) {
-            throw new MemberWithdrawnException();
-        }
-
-        refreshTokenRepository.findAndDelete(
-                payload.memberId(),
-                payload.tokenId()
-        ).orElseThrow(() -> new InvalidRefreshTokenException(
-                AuthErrorCode.INVALID_REFRESH_TOKEN
-        ));
-
-        return issueTokens(member.getId());
     }
 
     @Transactional
@@ -168,6 +140,47 @@ public class AuthService {
         );
 
         return new AuthTokensResponse(accessToken, refreshToken);
+    }
+
+    private AuthTokensResponse reissueTokens(String token) {
+        JwtTokenPayload payload;
+
+        try {
+            payload = jwtProvider.getPayload(token, JwtTokenType.REFRESH);
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new InvalidRefreshTokenException(AuthErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        RefreshToken storedToken = refreshTokenRepository
+                .findByMemberIdAndTokenId(
+                        payload.memberId(),
+                        payload.tokenId()
+                )
+                .orElseThrow(() -> new InvalidRefreshTokenException(
+                        AuthErrorCode.INVALID_REFRESH_TOKEN
+                ));
+
+        if (!storedToken.memberId().equals(payload.memberId()) || !storedToken.expiresAt().isAfter(Instant.now())) {
+            throw new InvalidRefreshTokenException(AuthErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        Member member = memberRepository.findById(payload.memberId())
+                .orElseThrow(() -> new InvalidRefreshTokenException(
+                        AuthErrorCode.INVALID_REFRESH_TOKEN
+                ));
+
+        if (member.isDeleted()) {
+            throw new MemberWithdrawnException();
+        }
+
+        refreshTokenRepository.findAndDelete(
+                payload.memberId(),
+                payload.tokenId()
+        ).orElseThrow(() -> new InvalidRefreshTokenException(
+                AuthErrorCode.INVALID_REFRESH_TOKEN
+        ));
+
+        return issueTokens(member.getId());
     }
 
     private void revokeRefreshToken(String token, Long memberId) {
