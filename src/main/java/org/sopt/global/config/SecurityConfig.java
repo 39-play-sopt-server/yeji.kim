@@ -2,6 +2,8 @@ package org.sopt.global.config;
 
 import org.sopt.domain.auth.repository.AccessTokenBlacklistRepository;
 import org.sopt.domain.member.repository.MemberRepository;
+import org.sopt.global.security.authentication.CustomAccessDeniedHandler;
+import org.sopt.global.security.authentication.JwtAuthenticationEntryPoint;
 import org.sopt.global.security.authentication.JwtAuthenticationFilter;
 import org.sopt.global.security.jwt.JwtProvider;
 import org.sopt.global.security.oauth.handler.OAuthLoginSuccessHandler;
@@ -19,7 +21,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
@@ -38,8 +39,10 @@ public class SecurityConfig {
             HttpSecurity http,
             MemberRepository memberRepository,
             AccessTokenBlacklistRepository accessTokenBlacklistRepository,
-            OAuthLoginSuccessHandler oAuthLoginSuccessHandler
-    ) throws Exception {
+            OAuthLoginSuccessHandler oAuthLoginSuccessHandler,
+            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+            CustomAccessDeniedHandler customAccessDeniedHandler
+    ) {
         CookieCsrfTokenRepository csrfRepository = new CookieCsrfTokenRepository();
 
         csrfRepository.setCookieCustomizer(cookie -> cookie
@@ -82,8 +85,10 @@ public class SecurityConfig {
                         .hasAuthority("ROLE_ADMIN")
                         .anyRequest().authenticated())
                 // 인증 실패 시 401 응답
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                        .accessDeniedHandler(customAccessDeniedHandler)
+                )
                 // JWT 인증 필터 추가
                 .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, memberRepository, accessTokenBlacklistRepository),
                         UsernamePasswordAuthenticationFilter.class)
