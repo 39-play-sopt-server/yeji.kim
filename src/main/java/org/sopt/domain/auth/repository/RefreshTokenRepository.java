@@ -17,4 +17,6 @@ public interface RefreshTokenRepository {
     void delete(RefreshToken refreshToken);
 
     void deleteByMemberId(Long memberId);
+
+    boolean rotate(RefreshToken oldToken, RefreshToken newToken);
 }

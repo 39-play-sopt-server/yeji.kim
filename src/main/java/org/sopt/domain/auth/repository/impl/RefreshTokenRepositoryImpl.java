@@ -74,6 +74,22 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
         redisHandler.delete(key(memberId));
     }
 
+    @Override
+    public boolean rotate(RefreshToken oldToken, RefreshToken newToken) {
+        if (!oldToken.memberId().equals(newToken.memberId())) {
+            throw new IllegalArgumentException("동일 회원의 토큰만 교체할 수 있습니다.");
+        }
+
+        return redisHandler.hashRotate(
+                key(oldToken.memberId()),
+                oldToken.tokenId(),
+                oldToken.expiresAt().toString(),
+                newToken.tokenId(),
+                newToken.expiresAt().toString(),
+                Duration.between(Instant.now(), newToken.expiresAt())
+        );
+    }
+
     private String key(Long memberId) {
         return KEY_PREFIX + memberId;
     }

@@ -17,7 +17,6 @@ import org.sopt.domain.member.domain.entity.Member;
 import org.sopt.domain.member.exception.MemberWithdrawnException;
 import org.sopt.domain.member.repository.MemberRepository;
 import org.sopt.global.security.jwt.JwtProvider;
-import org.sopt.global.security.jwt.JwtToken;
 import org.sopt.global.security.jwt.JwtTokenPayload;
 import org.sopt.global.security.jwt.JwtTokenType;
 import org.sopt.global.security.oauth.SocialMemberMapper;
@@ -123,23 +122,29 @@ public class AuthService {
     }
 
     private AuthTokensResponse issueTokens(Long memberId) {
-        JwtToken accessToken = jwtProvider.createAccessToken(memberId);
-        JwtToken refreshToken = jwtProvider.createRefreshToken(memberId);
+        AuthTokensResponse tokens = createTokens(memberId);
+        refreshTokenRepository.save(toRefreshToken(tokens));
+        return tokens;
+    }
 
+    private AuthTokensResponse createTokens(Long memberId) {
+        return new AuthTokensResponse(
+                jwtProvider.createAccessToken(memberId),
+                jwtProvider.createRefreshToken(memberId)
+        );
+    }
+
+    private RefreshToken toRefreshToken(AuthTokensResponse tokens) {
         JwtTokenPayload payload = jwtProvider.getPayload(
-                refreshToken.value(),
+                tokens.refreshToken().value(),
                 JwtTokenType.REFRESH
         );
 
-        refreshTokenRepository.save(
-                new RefreshToken(
-                        payload.tokenId(),
-                        payload.memberId(),
-                        payload.expiresAt()
-                )
+        return new RefreshToken(
+                payload.tokenId(),
+                payload.memberId(),
+                payload.expiresAt()
         );
-
-        return new AuthTokensResponse(accessToken, refreshToken);
     }
 
     private AuthTokensResponse reissueTokens(String token) {
@@ -173,14 +178,20 @@ public class AuthService {
             throw new MemberWithdrawnException();
         }
 
-        refreshTokenRepository.findAndDelete(
-                payload.memberId(),
-                payload.tokenId()
-        ).orElseThrow(() -> new InvalidRefreshTokenException(
-                AuthErrorCode.INVALID_REFRESH_TOKEN
-        ));
+        AuthTokensResponse tokens = createTokens(member.getId());
 
-        return issueTokens(member.getId());
+        boolean rotated = refreshTokenRepository.rotate(
+                storedToken,
+                toRefreshToken(tokens)
+        );
+
+        if (!rotated) {
+            throw new InvalidRefreshTokenException(
+                    AuthErrorCode.INVALID_REFRESH_TOKEN
+            );
+        }
+
+        return tokens;
     }
 
     private void revokeRefreshToken(String token, Long memberId) {
