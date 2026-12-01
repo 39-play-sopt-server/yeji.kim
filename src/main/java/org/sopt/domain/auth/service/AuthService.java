@@ -22,8 +22,6 @@ import org.sopt.global.security.jwt.JwtTokenType;
 import org.sopt.global.security.oauth.SocialMemberMapper;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -112,7 +110,9 @@ public class AuthService {
         SocialMemberMapper mapper = socialMemberMappers.stream()
                 .filter(candidate -> candidate.supports(registrationId))
                 .findFirst()
-                .orElseThrow(() -> new OAuth2AuthenticationException(new OAuth2Error("unsupported_provider")));
+                .orElseThrow(() -> new AuthValidationException(
+                        AuthErrorCode.UNSUPPORTED_OAUTH_PROVIDER
+                ));
 
         SocialMemberResponse memberResponse = mapper.map(attributes);
 

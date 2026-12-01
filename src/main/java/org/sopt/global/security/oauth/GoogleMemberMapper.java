@@ -1,9 +1,9 @@
 package org.sopt.global.security.oauth;
 
+import org.sopt.domain.auth.code.AuthErrorCode;
 import org.sopt.domain.auth.domain.entity.OAuthProvider;
 import org.sopt.domain.auth.dto.response.SocialMemberResponse;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.oauth2.core.OAuth2Error;
+import org.sopt.domain.auth.exception.AuthValidationException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -26,8 +26,8 @@ public class GoogleMemberMapper implements SocialMemberMapper {
         if (!StringUtils.hasText(providerId)
                 || !StringUtils.hasText(email)
                 || !Boolean.TRUE.equals(attributes.get("email_verified"))) {
-            throw new OAuth2AuthenticationException(
-                    new OAuth2Error("invalid_user_info")
+            throw new AuthValidationException(
+                    AuthErrorCode.INVALID_SOCIAL_USER_INFO
             );
         }
 
