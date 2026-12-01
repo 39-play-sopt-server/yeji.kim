@@ -1,5 +1,6 @@
 package org.sopt.domain.auth.service;
 
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -86,6 +87,9 @@ public class AuthService {
 
         try {
             payload = jwtProvider.getPayload(accessToken, JwtTokenType.ACCESS);
+        } catch (ExpiredJwtException e) {
+            logoutWithRefreshToken(refreshToken);
+            return;
         } catch (JwtException | IllegalArgumentException e) {
             throw new AuthValidationException(AuthErrorCode.INVALID_ACCESS_TOKEN);
         }
@@ -222,5 +226,33 @@ public class AuthService {
 
                     refreshTokenRepository.delete(refreshToken);
                 });
+    }
+
+    private void logoutWithRefreshToken(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            return;
+        }
+
+        JwtTokenPayload payload;
+
+        try {
+            payload = jwtProvider.getPayload(
+                    refreshToken,
+                    JwtTokenType.REFRESH
+            );
+        } catch (ExpiredJwtException e) {
+            return;
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new InvalidRefreshTokenException(
+                    AuthErrorCode.INVALID_REFRESH_TOKEN
+            );
+        }
+
+        memberRepository.findWithLockById(payload.memberId())
+                .orElseThrow(() -> new InvalidRefreshTokenException(
+                        AuthErrorCode.INVALID_REFRESH_TOKEN
+                ));
+
+        revokeRefreshToken(refreshToken, payload.memberId());
     }
 }
