@@ -1,6 +1,7 @@
 package org.sopt.global.security.jwt;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,8 @@ public class JwtProvider {
     private final SecretKey secretKey;
     private final long accessTokenExpiration;
     private final long refreshTokenExpiration;
+    private final JwtParser accessTokenParser;
+    private final JwtParser refreshTokenParser;
 
     public JwtProvider(
             SecretKey secretKey,
@@ -29,6 +32,15 @@ public class JwtProvider {
         this.secretKey = secretKey;
         this.accessTokenExpiration = accessTokenExpiration;
         this.refreshTokenExpiration = refreshTokenExpiration;
+        this.accessTokenParser = Jwts.parser()
+                .verifyWith(secretKey)
+                .require(TOKEN_TYPE_CLAIM, JwtTokenType.ACCESS.name())
+                .build();
+
+        this.refreshTokenParser = Jwts.parser()
+                .verifyWith(secretKey)
+                .require(TOKEN_TYPE_CLAIM, JwtTokenType.REFRESH.name())
+                .build();
     }
 
     public JwtToken createAccessToken(Long memberId) {
@@ -47,18 +59,16 @@ public class JwtProvider {
         );
     }
 
-    public Long getMemberId(String token) {
-        return getPayload(token, JwtTokenType.ACCESS).memberId();
-    }
-
     public JwtTokenPayload getPayload(
             String token,
             JwtTokenType expectedType
     ) {
-        Claims claims = Jwts.parser()
-                .verifyWith(secretKey)
-                .require(TOKEN_TYPE_CLAIM, expectedType.name())
-                .build()
+        JwtParser parser = switch (expectedType) {
+            case ACCESS -> accessTokenParser;
+            case REFRESH -> refreshTokenParser;
+        };
+
+        Claims claims = parser
                 .parseSignedClaims(token)
                 .getPayload();
 
@@ -66,9 +76,9 @@ public class JwtProvider {
             throw new MalformedJwtException("필수 토큰 정보가 없습니다.");
         }
 
-        Long memberId;
+        long memberId;
         try {
-            memberId = Long.valueOf(claims.getSubject());
+            memberId = Long.parseLong(claims.getSubject());
         } catch (NumberFormatException e) {
             throw new MalformedJwtException("회원 ID가 올바르지 않습니다.");
         }
