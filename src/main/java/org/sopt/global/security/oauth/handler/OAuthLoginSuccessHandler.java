@@ -5,7 +5,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
+import org.sopt.domain.auth.code.AuthErrorCode;
 import org.sopt.domain.auth.dto.response.AuthTokensResponse;
+import org.sopt.domain.auth.exception.AuthValidationException;
 import org.sopt.domain.auth.service.AuthService;
 import org.sopt.global.exception.BusinessException;
 import org.sopt.global.security.cookie.RefreshTokenCookieProvider;
@@ -45,7 +47,9 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
             var principal = oauthToken.getPrincipal();
 
             if (principal == null) {
-                throw new OAuth2AuthenticationException("소셜 로그인 사용자 정보가 없습니다.");
+                throw new AuthValidationException(
+                        AuthErrorCode.INVALID_SOCIAL_USER_INFO
+                );
             }
 
             AuthTokensResponse tokens = authService.socialLogin(
