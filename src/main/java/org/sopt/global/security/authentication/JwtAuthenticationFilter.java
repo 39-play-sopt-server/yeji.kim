@@ -11,6 +11,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.sopt.domain.auth.code.AuthErrorCode;
 import org.sopt.domain.auth.repository.AccessTokenBlacklistRepository;
+import org.sopt.domain.auth.repository.SessionBlacklistRepository;
 import org.sopt.domain.member.code.MemberErrorCode;
 import org.sopt.domain.member.domain.entity.Member;
 import org.sopt.domain.member.repository.MemberRepository;
@@ -37,6 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtProvider jwtProvider;
     private final MemberRepository memberRepository;
     private final AccessTokenBlacklistRepository accessTokenBlacklistRepository;
+    private final SessionBlacklistRepository sessionBlacklistRepository;
 
     @Override
     protected void doFilterInternal(
@@ -53,7 +55,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         JwtTokenType.ACCESS
                 );
 
-                if (accessTokenBlacklistRepository.existByTokenId(payload.tokenId())) {
+                if (sessionBlacklistRepository.existsBySessionId(payload.sessionId())
+                        || accessTokenBlacklistRepository.existByTokenId(payload.tokenId())) {
                     reject(request, AuthErrorCode.REVOKED_ACCESS_TOKEN);
                 } else {
                     Member member = memberRepository

@@ -91,6 +91,10 @@ public class RedisHandler {
                         return 0
                     end
                     
+                    if redis.call('EXISTS', KEYS[2]) == 1 then
+                        return 0
+                    end
+                    
                     redis.call(
                         'HSETEX', KEYS[1],
                         'PX', ARGV[5],
@@ -102,6 +106,7 @@ public class RedisHandler {
 
     public boolean hashRotate(
             String key,
+            String sessionBlacklistKey,
             String oldField,
             String oldValue,
             String newField,
@@ -110,7 +115,7 @@ public class RedisHandler {
     ) {
         Long result = redisTemplate.execute(
                 HASH_ROTATE,
-                List.of(key),
+                List.of(key, sessionBlacklistKey),
                 oldField,
                 oldValue,
                 newField,

@@ -75,13 +75,14 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
     }
 
     @Override
-    public boolean rotate(RefreshToken oldToken, RefreshToken newToken) {
+    public boolean rotate(RefreshToken oldToken, RefreshToken newToken, String sessionId) {
         if (!oldToken.memberId().equals(newToken.memberId())) {
             throw new IllegalArgumentException("동일 회원의 토큰만 교체할 수 있습니다.");
         }
 
         return redisHandler.hashRotate(
                 key(oldToken.memberId()),
+                SessionBlacklistRepositoryImpl.key(sessionId),
                 oldToken.tokenId(),
                 oldToken.expiresAt().toString(),
                 newToken.tokenId(),

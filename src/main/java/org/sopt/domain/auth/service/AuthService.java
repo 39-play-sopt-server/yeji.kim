@@ -14,6 +14,7 @@ import org.sopt.domain.auth.exception.InvalidRefreshTokenException;
 import org.sopt.domain.auth.exception.TokenReissueException;
 import org.sopt.domain.auth.repository.AccessTokenBlacklistRepository;
 import org.sopt.domain.auth.repository.RefreshTokenRepository;
+import org.sopt.domain.auth.repository.SessionBlacklistRepository;
 import org.sopt.domain.member.domain.entity.Member;
 import org.sopt.domain.member.exception.MemberWithdrawnException;
 import org.sopt.domain.member.repository.MemberRepository;
@@ -44,6 +45,7 @@ public class AuthService {
     private final AccessTokenBlacklistRepository accessTokenBlacklistRepository;
     private final SocialMemberService socialMemberService;
     private final List<SocialMemberMapper> socialMemberMappers;
+    private final SessionBlacklistRepository sessionBlacklistRepository;
 
     @Transactional
     public Long signup(String name, String email, String password) {
@@ -104,6 +106,7 @@ public class AuthService {
             );
         }
 
+        sessionBlacklistRepository.save(payload.sessionId());
         revokeRefreshToken(refreshToken, payload.memberId());
     }
 
@@ -194,7 +197,8 @@ public class AuthService {
 
         boolean rotated = refreshTokenRepository.rotate(
                 storedToken,
-                toRefreshToken(tokens)
+                toRefreshToken(tokens),
+                payload.sessionId()
         );
 
         if (!rotated) {
@@ -261,6 +265,7 @@ public class AuthService {
                         AuthErrorCode.INVALID_REFRESH_TOKEN
                 ));
 
+        sessionBlacklistRepository.save(payload.sessionId());
         revokeRefreshToken(refreshToken, payload.memberId());
     }
 }

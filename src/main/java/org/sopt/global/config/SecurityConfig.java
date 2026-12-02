@@ -1,6 +1,7 @@
 package org.sopt.global.config;
 
 import org.sopt.domain.auth.repository.AccessTokenBlacklistRepository;
+import org.sopt.domain.auth.repository.SessionBlacklistRepository;
 import org.sopt.domain.member.repository.MemberRepository;
 import org.sopt.global.security.authentication.CustomAccessDeniedHandler;
 import org.sopt.global.security.authentication.JwtAuthenticationEntryPoint;
@@ -41,7 +42,8 @@ public class SecurityConfig {
             AccessTokenBlacklistRepository accessTokenBlacklistRepository,
             OAuthLoginSuccessHandler oAuthLoginSuccessHandler,
             JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
-            CustomAccessDeniedHandler customAccessDeniedHandler
+            CustomAccessDeniedHandler customAccessDeniedHandler,
+            SessionBlacklistRepository sessionBlacklistRepository
     ) {
         CookieCsrfTokenRepository csrfRepository = new CookieCsrfTokenRepository();
 
@@ -90,7 +92,12 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 // JWT 인증 필터 추가
-                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, memberRepository, accessTokenBlacklistRepository),
+                .addFilterBefore(new JwtAuthenticationFilter(
+                                jwtProvider,
+                                memberRepository,
+                                accessTokenBlacklistRepository,
+                                sessionBlacklistRepository
+                        ),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
