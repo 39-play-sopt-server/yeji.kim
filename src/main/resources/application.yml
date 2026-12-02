@@ -3,13 +3,24 @@ app:
     allowed-origins:
       - "http://localhost:5173"
 
+  auth-cookie:
+    secure: ${AUTH_COOKIE_SECURE:true}
+    same-site: ${AUTH_COOKIE_SAME_SITE:Strict}
+
+  oauth:
+    success-redirect-uri: ${OAUTH_SUCCESS_REDIRECT_URI}
+
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   application:
     name: assignment
 
   datasource:
-    url: jdbc:mysql://assignment.cfeawekuyw0i.ap-northeast-2.rds.amazonaws.com:3306/assignment
-    username: yeji
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
@@ -22,6 +33,20 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
 
-  jwt:
-    secret: ${JWT_SECRET}
-    access-token-expiration: 1800000 # 30분 (ms)
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            scope:
+              - openid
+              - profile
+              - email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+
+jwt:
+  secret: ${JWT_SECRET}
+  access-token-expiration: 1800000
+  refresh-token-expiration: 604800000
