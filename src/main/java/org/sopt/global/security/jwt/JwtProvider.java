@@ -17,6 +17,7 @@ import java.util.UUID;
 public class JwtProvider {
 
     private static final String TOKEN_TYPE_CLAIM = "tokenType";
+    private static final String SESSION_ID_CLAIM = "sessionId";
 
     private final SecretKey secretKey;
     private final long accessTokenExpiration;
@@ -43,17 +44,19 @@ public class JwtProvider {
                 .build();
     }
 
-    public JwtToken createAccessToken(Long memberId) {
+    public JwtToken createAccessToken(Long memberId, String sessionId) {
         return createToken(
                 memberId,
+                sessionId,
                 JwtTokenType.ACCESS,
                 accessTokenExpiration
         );
     }
 
-    public JwtToken createRefreshToken(Long memberId) {
+    public JwtToken createRefreshToken(Long memberId, String sessionId) {
         return createToken(
                 memberId,
+                sessionId,
                 JwtTokenType.REFRESH,
                 refreshTokenExpiration
         );
@@ -72,6 +75,8 @@ public class JwtProvider {
                 .parseSignedClaims(token)
                 .getPayload();
 
+        String sessionId = claims.get(SESSION_ID_CLAIM, String.class);
+
         if (!StringUtils.hasText(claims.getId()) || claims.getExpiration() == null) {
             throw new MalformedJwtException("필수 토큰 정보가 없습니다.");
         }
@@ -87,15 +92,21 @@ public class JwtProvider {
             throw new MalformedJwtException("회원 ID가 올바르지 않습니다.");
         }
 
+        if (!StringUtils.hasText(sessionId)) {
+            throw new MalformedJwtException("로그인 세션 정보가 없습니다.");
+        }
+
         return new JwtTokenPayload(
                 memberId,
                 claims.getId(),
+                sessionId,
                 claims.getExpiration().toInstant()
         );
     }
 
     private JwtToken createToken(
             Long memberId,
+            String sessionId,
             JwtTokenType tokenType,
             long expirationMillis
     ) {
@@ -106,6 +117,7 @@ public class JwtProvider {
                 .subject(String.valueOf(memberId))
                 .id(UUID.randomUUID().toString())
                 .claim(TOKEN_TYPE_CLAIM, tokenType.name())
+                .claim(SESSION_ID_CLAIM, sessionId)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(secretKey)

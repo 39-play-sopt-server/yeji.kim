@@ -30,6 +30,7 @@ import org.springframework.util.StringUtils;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -132,9 +133,13 @@ public class AuthService {
     }
 
     private AuthTokensResponse createTokens(Long memberId) {
+        return createTokens(memberId, UUID.randomUUID().toString());
+    }
+
+    private AuthTokensResponse createTokens(Long memberId, String sessionId) {
         return new AuthTokensResponse(
-                jwtProvider.createAccessToken(memberId),
-                jwtProvider.createRefreshToken(memberId)
+                jwtProvider.createAccessToken(memberId, sessionId),
+                jwtProvider.createRefreshToken(memberId, sessionId)
         );
     }
 
@@ -182,7 +187,10 @@ public class AuthService {
             throw new MemberWithdrawnException();
         }
 
-        AuthTokensResponse tokens = createTokens(member.getId());
+        AuthTokensResponse tokens = createTokens(
+                member.getId(),
+                payload.sessionId()
+        );
 
         boolean rotated = refreshTokenRepository.rotate(
                 storedToken,
